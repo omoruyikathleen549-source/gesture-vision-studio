@@ -1,0 +1,2598 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="description" content="基于 MediaPipe 的浏览器端实时手势交互工作室，支持空中绘画、蜘蛛侠能量特效、热视线与掌心激光、面部遮挡、背景虚化和闭眼定格。" />
+  <meta name="theme-color" content="#050816" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com; style-src 'unsafe-inline'; img-src data: blob:; media-src blob:; connect-src https://cdn.jsdelivr.net https://unpkg.com https://storage.googleapis.com; worker-src blob:; font-src data:; base-uri 'none'; form-action 'none'" />
+  <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agc3RvcC1jb2xvcj0iIzM5ZTdmZiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzhiNWNmZiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgcng9IjE2IiBmaWxsPSIjMDUwODE2Ii8+PHBhdGggZD0iTTE4IDM1YzctMyA5LTE0IDE0LTE0czcgMTEgMTQgMTRNMjAgNDJjOC0yIDE2LTIgMjQgMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ1cmwoI2cpIiBzdHJva2Utd2lkdGg9IjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxjaXJjbGUgY3g9IjIzIiBjeT0iMjUiIHI9IjMiIGZpbGw9IiMzOWU3ZmYiLz48Y2lyY2xlIGN4PSI0MSIgY3k9IjI1IiByPSIzIiBmaWxsPSIjOGI1Y2ZmIi8+PC9zdmc+" />
+  <title>Gesture Vision Studio</title>
+  <style>
+    :root {
+      --bg: #050816;
+      --panel: rgba(10, 16, 36, 0.92);
+      --panel-2: rgba(15, 24, 50, 0.78);
+      --line: rgba(134, 168, 255, 0.18);
+      --text: #f4f7ff;
+      --muted: #8d9ab9;
+      --cyan: #39e7ff;
+      --violet: #8b5cff;
+      --green: #31f5a6;
+      --danger: #ff4f7b;
+      --warning: #ffc857;
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 18% 12%, rgba(63, 78, 255, 0.18), transparent 30%),
+        radial-gradient(circle at 88% 18%, rgba(0, 229, 255, 0.12), transparent 26%),
+        var(--bg);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      min-width: 860px;
+    }
+
+    button, input, label { font: inherit; }
+    button { color: inherit; }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+    }
+
+    .topbar {
+      flex: 0 0 70px;
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      padding: 0 20px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(4, 8, 22, 0.82);
+      backdrop-filter: blur(18px);
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      min-width: 230px;
+      gap: 12px;
+    }
+
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(57, 231, 255, 0.22), rgba(139, 92, 255, 0.34));
+      border: 1px solid rgba(91, 230, 255, 0.44);
+      box-shadow: 0 0 28px rgba(57, 231, 255, 0.18);
+      font-size: 20px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 16px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .brand p {
+      margin: 3px 0 0;
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: 0.04em;
+    }
+
+    .mode-switch {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: rgba(17, 25, 51, 0.68);
+    }
+
+    .mode-btn {
+      min-width: 104px;
+      height: 38px;
+      padding: 0 14px;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      transition: 160ms ease;
+    }
+
+    .mode-btn:hover { color: var(--text); background: rgba(255, 255, 255, 0.05); }
+    .mode-btn.active {
+      color: #06101d;
+      font-weight: 750;
+      background: linear-gradient(135deg, var(--cyan), #75b8ff);
+      box-shadow: 0 0 22px rgba(57, 231, 255, 0.25);
+    }
+
+    .status-box {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 142px;
+      justify-content: flex-end;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #67718c;
+      box-shadow: 0 0 0 5px rgba(103, 113, 140, 0.11);
+    }
+
+    .status-dot.loading {
+      background: var(--warning);
+      box-shadow: 0 0 0 5px rgba(255, 200, 87, 0.12), 0 0 18px rgba(255, 200, 87, 0.4);
+      animation: pulse 1.15s infinite;
+    }
+
+    .status-dot.running {
+      background: var(--green);
+      box-shadow: 0 0 0 5px rgba(49, 245, 166, 0.12), 0 0 20px rgba(49, 245, 166, 0.42);
+    }
+
+    .status-dot.error {
+      background: var(--danger);
+      box-shadow: 0 0 0 5px rgba(255, 79, 123, 0.12), 0 0 20px rgba(255, 79, 123, 0.38);
+    }
+
+    @keyframes pulse { 50% { opacity: 0.4; transform: scale(0.78); } }
+
+    .main {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: row;
+      flex-wrap: nowrap;
+      overflow: hidden;
+    }
+
+    .viewer {
+      position: relative;
+      flex: 1 1 auto;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      background: #02040c;
+    }
+
+    #cameraVideo {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+      transform-origin: center;
+      background: #02040c;
+      backface-visibility: hidden;
+      will-change: transform, filter;
+    }
+
+    /* 隐私虚化只作用于摄像头背景层，笔迹、蛛丝和面部遮挡仍保持清晰。 */
+    #cameraVideo.privacy-blur {
+      filter: blur(14px) saturate(0.86) brightness(0.78);
+      transform: scaleX(-1) scale(1.055);
+    }
+
+    #freezeCanvas,
+    #stageCanvas {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    #freezeCanvas {
+      z-index: 1;
+      display: none;
+      background: #02040c;
+    }
+
+    #stageCanvas {
+      z-index: 2;
+      background: transparent;
+    }
+
+    .viewer.is-frozen #cameraVideo,
+    .viewer.is-frozen #stageCanvas { visibility: hidden; }
+    .viewer.is-frozen #freezeCanvas { display: block; }
+
+    .viewer-grid {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      opacity: 0.25;
+      background-image:
+        linear-gradient(rgba(91, 136, 255, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(91, 136, 255, 0.08) 1px, transparent 1px);
+      background-size: 42px 42px;
+      mask-image: linear-gradient(to bottom, rgba(0,0,0,0.8), transparent 85%);
+    }
+
+    .hud-top {
+      pointer-events: none;
+      position: absolute;
+      z-index: 4;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      justify-content: space-between;
+    }
+
+    .hud-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    .hud-chip {
+      padding: 8px 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(133, 171, 255, 0.22);
+      background: rgba(4, 10, 25, 0.62);
+      color: #c6d2ee;
+      backdrop-filter: blur(10px);
+      font-size: 11px;
+      letter-spacing: 0.02em;
+    }
+
+    .gesture-help {
+      max-width: 360px;
+      text-align: right;
+      line-height: 1.5;
+    }
+
+    .hud-chip.eye-countdown {
+      color: #fff3bf;
+      border-color: rgba(255, 200, 87, 0.48);
+      box-shadow: 0 0 18px rgba(255, 200, 87, 0.13);
+    }
+
+    .hud-chip.frozen {
+      color: #dffaff;
+      border-color: rgba(57, 231, 255, 0.58);
+      box-shadow: 0 0 22px rgba(57, 231, 255, 0.18);
+    }
+
+    .freeze-banner {
+      position: absolute;
+      left: 50%;
+      bottom: 72px;
+      z-index: 7;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      transform: translateX(-50%);
+      padding: 10px 11px 10px 15px;
+      border: 1px solid rgba(57, 231, 255, 0.38);
+      border-radius: 999px;
+      background: rgba(4, 10, 25, 0.9);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.34), 0 0 24px rgba(57, 231, 255, 0.12);
+      backdrop-filter: blur(14px);
+      color: #dcecff;
+      font-size: 11px;
+    }
+
+    .freeze-banner[hidden] { display: none !important; }
+
+    .resume-btn {
+      min-height: 32px;
+      padding: 0 13px;
+      border: 0;
+      border-radius: 999px;
+      cursor: pointer;
+      color: #07111e;
+      font-size: 11px;
+      font-weight: 800;
+      background: linear-gradient(135deg, var(--cyan), #77b5ff);
+    }
+
+    .start-screen {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      z-index: 10;
+      background:
+        radial-gradient(circle at 50% 40%, rgba(42, 92, 184, 0.2), transparent 36%),
+        rgba(2, 5, 15, 0.82);
+      backdrop-filter: blur(12px);
+      transition: 260ms ease;
+    }
+
+    .start-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .start-card {
+      width: min(460px, calc(100% - 48px));
+      padding: 30px;
+      border-radius: 24px;
+      border: 1px solid rgba(106, 165, 255, 0.28);
+      background: linear-gradient(145deg, rgba(17, 29, 62, 0.92), rgba(6, 11, 27, 0.96));
+      box-shadow: 0 28px 90px rgba(0, 0, 0, 0.45), 0 0 60px rgba(44, 137, 255, 0.08);
+      text-align: center;
+    }
+
+    .start-icon {
+      width: 76px;
+      height: 76px;
+      margin: 0 auto 18px;
+      display: grid;
+      place-items: center;
+      border-radius: 24px;
+      font-size: 34px;
+      background: linear-gradient(135deg, rgba(57, 231, 255, 0.17), rgba(139, 92, 255, 0.25));
+      border: 1px solid rgba(90, 226, 255, 0.34);
+      box-shadow: inset 0 0 25px rgba(89, 199, 255, 0.09), 0 0 40px rgba(74, 127, 255, 0.13);
+    }
+
+    .start-card h2 { margin: 0 0 9px; font-size: 23px; }
+    .start-card p { margin: 0 0 20px; color: var(--muted); line-height: 1.65; font-size: 13px; }
+
+    .primary-btn {
+      width: 100%;
+      height: 48px;
+      border: 0;
+      border-radius: 13px;
+      cursor: pointer;
+      color: #06101d;
+      font-weight: 800;
+      background: linear-gradient(135deg, var(--cyan), #7ab2ff);
+      box-shadow: 0 12px 30px rgba(57, 231, 255, 0.17);
+      transition: 160ms ease;
+    }
+
+    .primary-btn:hover { transform: translateY(-1px); filter: brightness(1.08); }
+    .primary-btn:disabled { cursor: wait; opacity: 0.65; transform: none; }
+
+    .secure-note {
+      display: none;
+      margin-top: 14px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 200, 87, 0.25);
+      background: rgba(255, 200, 87, 0.08);
+      color: #ffe0a0;
+      font-size: 11px;
+      text-align: left;
+      line-height: 1.5;
+    }
+
+    .secure-note code { overflow-wrap: anywhere; word-break: break-all; }
+
+    .toast {
+      pointer-events: none;
+      position: absolute;
+      z-index: 8;
+      left: 50%;
+      bottom: 24px;
+      transform: translate(-50%, 20px);
+      padding: 10px 15px;
+      border-radius: 999px;
+      border: 1px solid rgba(117, 182, 255, 0.26);
+      background: rgba(5, 12, 30, 0.88);
+      color: #dce8ff;
+      opacity: 0;
+      transition: 180ms ease;
+      font-size: 12px;
+      backdrop-filter: blur(12px);
+    }
+
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    .panel {
+      flex: 0 0 320px;
+      width: 320px;
+      min-width: 320px;
+      height: 100%;
+      padding: 14px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      border-left: 1px solid var(--line);
+      background: var(--panel);
+      backdrop-filter: blur(20px);
+      scrollbar-width: thin;
+      scrollbar-color: rgba(105, 143, 222, 0.36) transparent;
+    }
+
+    .panel-inner {
+      display: flex;
+      flex-direction: column;
+      min-height: 100%;
+      gap: 12px;
+    }
+
+    .section {
+      padding: 15px;
+      border-radius: var(--radius);
+      border: 1px solid var(--line);
+      background: linear-gradient(145deg, rgba(19, 29, 57, 0.72), rgba(10, 16, 35, 0.7));
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.025);
+    }
+
+    .section-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .section-title h3 {
+      margin: 0;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.11em;
+      color: #dce5fb;
+    }
+
+    .section-tag {
+      color: var(--cyan);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+    }
+
+    .field { margin-top: 14px; }
+    .field:first-child { margin-top: 0; }
+
+    .field-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 9px;
+      color: #aebbd7;
+      font-size: 11px;
+    }
+
+    .value-badge {
+      min-width: 42px;
+      padding: 3px 7px;
+      border-radius: 999px;
+      color: var(--cyan);
+      text-align: center;
+      background: rgba(57, 231, 255, 0.08);
+      border: 1px solid rgba(57, 231, 255, 0.16);
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .toggle-copy strong { display: block; font-size: 12px; }
+    .toggle-copy span { display: block; margin-top: 4px; color: var(--muted); font-size: 10px; line-height: 1.4; }
+
+    .switch {
+      position: relative;
+      flex: 0 0 auto;
+      width: 44px;
+      height: 24px;
+    }
+
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .switch-slider {
+      position: absolute;
+      inset: 0;
+      cursor: pointer;
+      border-radius: 999px;
+      background: #27314a;
+      border: 1px solid rgba(255,255,255,0.08);
+      transition: 180ms ease;
+    }
+
+    .switch-slider::before {
+      content: "";
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      left: 2px;
+      top: 2px;
+      border-radius: 50%;
+      background: #9aa8c5;
+      transition: 180ms ease;
+    }
+
+    .switch input:checked + .switch-slider { background: rgba(57, 231, 255, 0.22); border-color: rgba(57, 231, 255, 0.45); }
+    .switch input:checked + .switch-slider::before { transform: translateX(20px); background: var(--cyan); box-shadow: 0 0 14px rgba(57, 231, 255, 0.58); }
+
+    .emoji-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 7px;
+    }
+
+    .emoji-btn {
+      aspect-ratio: 1;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: rgba(255,255,255,0.035);
+      cursor: pointer;
+      font-size: 22px;
+      transition: 150ms ease;
+    }
+
+    .emoji-btn:hover { transform: translateY(-1px); border-color: rgba(57, 231, 255, 0.42); }
+    .emoji-btn.active { border-color: var(--cyan); background: rgba(57, 231, 255, 0.11); box-shadow: 0 0 18px rgba(57, 231, 255, 0.13); }
+
+    .upload-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      height: 38px;
+      margin-top: 10px;
+      border: 1px dashed rgba(112, 163, 255, 0.32);
+      border-radius: 11px;
+      color: #b8c7e7;
+      background: rgba(54, 91, 161, 0.08);
+      cursor: pointer;
+      font-size: 11px;
+      transition: 150ms ease;
+    }
+
+    .upload-btn:hover { border-color: var(--cyan); color: var(--text); background: rgba(57, 231, 255, 0.07); }
+    #maskUpload { display: none; }
+
+    .palette {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 8px;
+    }
+
+    .swatch {
+      aspect-ratio: 1;
+      border: 2px solid transparent;
+      border-radius: 50%;
+      cursor: pointer;
+      background: var(--swatch);
+      box-shadow: inset 0 0 0 2px rgba(4, 8, 18, 0.55), 0 0 12px color-mix(in srgb, var(--swatch) 35%, transparent);
+      transition: 150ms ease;
+    }
+
+    .swatch:hover { transform: scale(1.08); }
+    .swatch.active { border-color: white; transform: scale(1.08); }
+
+    .color-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    input[type="color"] {
+      width: 42px;
+      height: 34px;
+      padding: 2px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .color-code {
+      flex: 1;
+      height: 34px;
+      display: flex;
+      align-items: center;
+      padding: 0 11px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      color: #b8c7e7;
+      background: rgba(2, 7, 19, 0.35);
+      font-size: 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      appearance: none;
+      background: linear-gradient(90deg, rgba(57, 231, 255, 0.72), rgba(139, 92, 255, 0.72));
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border: 2px solid #dffaff;
+      border-radius: 50%;
+      background: var(--cyan);
+      cursor: pointer;
+      box-shadow: 0 0 12px rgba(57, 231, 255, 0.45);
+    }
+
+    .attack-options {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .attack-btn {
+      min-height: 48px;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      color: #aebbd7;
+      background: rgba(255,255,255,0.035);
+      cursor: pointer;
+      font-size: 11px;
+      line-height: 1.35;
+      transition: 150ms ease;
+    }
+
+    .attack-btn:hover {
+      transform: translateY(-1px);
+      color: var(--text);
+      border-color: rgba(255, 75, 75, 0.45);
+      background: rgba(255, 48, 48, 0.055);
+    }
+
+    .attack-btn.active {
+      color: #fff3f3;
+      border-color: rgba(255, 61, 61, 0.75);
+      background: linear-gradient(135deg, rgba(255, 45, 45, 0.25), rgba(126, 12, 24, 0.28));
+      box-shadow: 0 0 20px rgba(255, 42, 42, 0.16), inset 0 1px 0 rgba(255,255,255,0.05);
+    }
+
+    .attack-btn strong { display: block; color: inherit; font-size: 12px; }
+    .attack-btn span { display: block; margin-top: 3px; color: #7f8ba7; font-size: 9px; }
+    .attack-btn.active span { color: #d9a5aa; }
+
+    .tip-box {
+      margin-top: 13px;
+      padding: 10px 11px;
+      border-radius: 10px;
+      color: #9facc9;
+      background: rgba(67, 96, 158, 0.08);
+      border: 1px solid rgba(105, 138, 205, 0.13);
+      font-size: 10px;
+      line-height: 1.55;
+    }
+
+    .mode-panel[hidden] { display: none !important; }
+
+    .actions {
+      margin-top: auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+
+    .action-btn {
+      min-height: 42px;
+      border-radius: 11px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.035);
+      color: #d4ddf1;
+      cursor: pointer;
+      font-size: 11px;
+      transition: 150ms ease;
+    }
+
+    .action-btn:hover { transform: translateY(-1px); border-color: rgba(57, 231, 255, 0.35); background: rgba(57, 231, 255, 0.055); }
+    .action-btn:disabled { cursor: not-allowed; opacity: 0.48; transform: none; }
+    .action-btn.danger:hover { border-color: rgba(255, 79, 123, 0.4); background: rgba(255, 79, 123, 0.06); }
+    .action-btn.save { color: #07111e; border: 0; font-weight: 800; background: linear-gradient(135deg, var(--cyan), #77b5ff); }
+
+    .runtime-note {
+      padding: 0 4px 4px;
+      color: #697692;
+      text-align: center;
+      font-size: 9px;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">✦</div>
+        <div>
+          <h1>Gesture Vision Studio</h1>
+          <p>MediaPipe 实时手势交互系统</p>
+        </div>
+      </div>
+
+      <nav class="mode-switch" aria-label="模式切换">
+        <button class="mode-btn active" data-mode="draw">绘画模式</button>
+        <button class="mode-btn" data-mode="spider">蜘蛛侠模式</button>
+        <button class="mode-btn" data-mode="homelander">祖国人模式</button>
+      </nav>
+
+      <div class="status-box" aria-live="polite">
+        <span id="statusDot" class="status-dot"></span>
+        <span id="statusText">等待启动</span>
+      </div>
+    </header>
+
+    <main class="main">
+      <section id="viewer" class="viewer">
+        <video id="cameraVideo" playsinline muted></video>
+        <canvas id="freezeCanvas"></canvas>
+        <canvas id="stageCanvas"></canvas>
+        <div class="viewer-grid"></div>
+
+        <div class="hud-top">
+          <div class="hud-chips">
+            <span id="modeChip" class="hud-chip">模式 · 绘画</span>
+            <span id="handsChip" class="hud-chip">手部 · 0</span>
+            <span id="faceChip" class="hud-chip">面部遮挡 · 开启</span>
+            <span id="eyeChip" class="hud-chip">闭眼定格 · 就绪</span>
+          </div>
+          <div id="gestureHelp" class="hud-chip gesture-help">捏合拇指与食指进行绘画；张开手掌保持 0.5 秒清空。</div>
+        </div>
+
+        <div id="freezeBanner" class="freeze-banner" hidden>
+          <span>画面已定格，当前笔迹与特效已锁定，可直接保存截图。</span>
+          <button id="resumeButton" class="resume-btn">继续实时画面</button>
+        </div>
+
+        <div id="startScreen" class="start-screen">
+          <div class="start-card">
+            <div class="start-icon">◉</div>
+            <h2>启动视觉交互引擎</h2>
+            <p id="startDescription">首次加载需要下载 MediaPipe 模型。所有摄像头画面与识别过程均在本机浏览器内完成。</p>
+            <button id="startButton" class="primary-btn">授权摄像头并启动</button>
+            <div id="secureNote" class="secure-note">
+              摄像头只能在 HTTPS 或 localhost 环境运行。请在本文件目录执行：<br />
+              <code>python -m http.server 8000</code><br />
+              然后打开 <code>http://localhost:8000/</code>
+            </div>
+          </div>
+        </div>
+
+        <div id="toast" class="toast"></div>
+      </section>
+
+      <aside class="panel">
+        <div class="panel-inner">
+          <section class="section">
+            <div class="section-title">
+              <h3>面部遮挡</h3>
+              <span class="section-tag">GLOBAL</span>
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-copy">
+                <strong>启用实时遮挡</strong>
+                <span>跟随面部移动、缩放与旋转</span>
+              </div>
+              <label class="switch">
+                <input id="faceToggle" type="checkbox" checked />
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+
+            <div class="field">
+              <div class="field-label"><span>选择 Emoji</span><span id="maskTypeLabel">Emoji</span></div>
+              <div id="emojiGrid" class="emoji-grid">
+                <button class="emoji-btn active" data-emoji="😎" title="酷脸">😎</button>
+                <button class="emoji-btn" data-emoji="🤖" title="机器人">🤖</button>
+                <button class="emoji-btn" data-emoji="👽" title="外星人">👽</button>
+                <button class="emoji-btn" data-emoji="🦊" title="狐狸">🦊</button>
+                <button class="emoji-btn" data-emoji="🕷️" title="蜘蛛">🕷️</button>
+              </div>
+              <label class="upload-btn" for="maskUpload">⬆ 上传自定义遮挡图片</label>
+              <input id="maskUpload" type="file" accept="image/*" />
+            </div>
+          </section>
+
+          <section id="drawControls" class="section mode-panel">
+            <div class="section-title">
+              <h3>绘画参数</h3>
+              <span class="section-tag">DRAW</span>
+            </div>
+
+            <div class="field">
+              <div class="field-label"><span>画笔颜色</span><span id="drawColorCode">#39E7FF</span></div>
+              <div id="drawPalette" class="palette">
+                <button class="swatch active" data-color="#39e7ff" style="--swatch:#39e7ff" title="青色"></button>
+                <button class="swatch" data-color="#8b5cff" style="--swatch:#8b5cff" title="紫色"></button>
+                <button class="swatch" data-color="#ff4f9a" style="--swatch:#ff4f9a" title="粉色"></button>
+                <button class="swatch" data-color="#ffca55" style="--swatch:#ffca55" title="黄色"></button>
+                <button class="swatch" data-color="#31f5a6" style="--swatch:#31f5a6" title="绿色"></button>
+                <button class="swatch" data-color="#ffffff" style="--swatch:#ffffff" title="白色"></button>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="field-label"><span>自定义颜色</span></div>
+              <div class="color-row">
+                <input id="drawColor" type="color" value="#39e7ff" />
+                <div id="drawColorText" class="color-code">#39E7FF</div>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="field-label"><span>画笔粗细</span><span id="brushSizeValue" class="value-badge">8 px</span></div>
+              <input id="brushSize" type="range" min="2" max="34" value="8" />
+            </div>
+
+            <div class="field toggle-row">
+              <div class="toggle-copy">
+                <strong>开启背景虚化</strong>
+                <span>虚化摄像头背景层，笔迹和手势反馈保持清晰</span>
+              </div>
+              <label class="switch">
+                <input id="drawBlurToggle" type="checkbox" />
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+
+            <div class="tip-box">捏合阈值：拇指尖与食指尖距离 &lt; 0.06。双眼持续闭合 3 秒可定格当前画面，定格期间笔迹不会丢失。</div>
+          </section>
+
+          <section id="spiderControls" class="section mode-panel" hidden>
+            <div class="section-title">
+              <h3>蛛丝能量参数</h3>
+              <span class="section-tag">SPIDER</span>
+            </div>
+
+            <div class="field">
+              <div class="field-label"><span>能量 / 蛛丝颜色</span><span id="spiderColorCode">#4DEAFF</span></div>
+              <div class="color-row">
+                <input id="spiderColor" type="color" value="#4deaff" />
+                <div id="spiderColorText" class="color-code">#4DEAFF</div>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="field-label"><span>线条粗细</span><span id="webSizeValue" class="value-badge">5 px</span></div>
+              <input id="webSize" type="range" min="2" max="18" value="5" />
+            </div>
+
+            <div class="field toggle-row">
+              <div class="toggle-copy">
+                <strong>开启背景虚化</strong>
+                <span>虚化摄像头背景层，能量框和蛛丝保持清晰</span>
+              </div>
+              <label class="switch">
+                <input id="spiderBlurToggle" type="checkbox" />
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+
+            <div class="tip-box">双手张开生成能量框；一手捏合、另一手张开发射蛛丝。双眼持续闭合 3 秒可锁定当前炫彩特效。</div>
+          </section>
+
+          <section id="homelanderControls" class="section mode-panel" hidden>
+            <div class="section-title">
+              <h3>祖国人激光参数</h3>
+              <span class="section-tag" style="color:#ff5252">HOMELANDER</span>
+            </div>
+
+            <div class="field">
+              <div class="field-label"><span>发射方式</span><span id="attackModeLabel">双眼激光</span></div>
+              <div id="attackOptions" class="attack-options">
+                <button class="attack-btn active" data-attack="eyes">
+                  <strong>双眼激光</strong>
+                  <span>捏合手指锁定目标</span>
+                </button>
+                <button class="attack-btn" data-attack="palms">
+                  <strong>掌心激光</strong>
+                  <span>张开手掌立即发射</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="field-label"><span>激光颜色</span><span id="laserColorCode">#FF3030</span></div>
+              <div class="color-row">
+                <input id="laserColor" type="color" value="#ff3030" />
+                <div id="laserColorText" class="color-code">#FF3030</div>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="field-label"><span>激光粗细</span><span id="laserSizeValue" class="value-badge">7 px</span></div>
+              <input id="laserSize" type="range" min="3" max="22" value="7" />
+            </div>
+
+            <div class="field toggle-row">
+              <div class="toggle-copy">
+                <strong>开启背景虚化</strong>
+                <span>虚化摄像头背景层，激光与人物轮廓保持清晰</span>
+              </div>
+              <label class="switch">
+                <input id="homelanderBlurToggle" type="checkbox" />
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+
+            <div class="tip-box">双眼激光：任意一只手捏合即可锁定目标并发射。掌心激光：张开一只或两只手掌，激光沿指尖方向射出。双眼闭合 3 秒仍可定格并保留全部激光特效。</div>
+          </section>
+
+          <section class="section actions">
+            <button id="clearButton" class="action-btn danger">清空画布</button>
+            <button id="saveButton" class="action-btn save">保存截图</button>
+          </section>
+
+          <div class="runtime-note">建议使用最新版 Chrome / Edge，并在光线充足、手掌完整入镜的环境运行。</div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+    const MP_VERSION = "0.10.35";
+    const MP_SOURCES = [
+      {
+        name: "jsDelivr",
+        module: `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}/vision_bundle.mjs`,
+        wasm: `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}/wasm`
+      },
+      {
+        name: "UNPKG",
+        module: `https://unpkg.com/@mediapipe/tasks-vision@${MP_VERSION}/vision_bundle.mjs`,
+        wasm: `https://unpkg.com/@mediapipe/tasks-vision@${MP_VERSION}/wasm`
+      }
+    ];
+    const HAND_MODEL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
+    const FACE_MODEL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+    const EYE_HOLD_MS = 3000;
+    const EYE_CLOSE_THRESHOLD = 0.18;
+    const EYE_REOPEN_THRESHOLD = 0.215;
+    const PRIVACY_BLUR_PX = 14;
+
+    const video = document.getElementById("cameraVideo");
+    const viewer = document.getElementById("viewer");
+    const freezeCanvas = document.getElementById("freezeCanvas");
+    const freezeCtx = freezeCanvas.getContext("2d", { alpha: false });
+    const stageCanvas = document.getElementById("stageCanvas");
+    const stageCtx = stageCanvas.getContext("2d", { alpha: true });
+    const paintCanvas = document.createElement("canvas");
+    const paintCtx = paintCanvas.getContext("2d");
+
+    const startScreen = document.getElementById("startScreen");
+    const startButton = document.getElementById("startButton");
+    const startDescription = document.getElementById("startDescription");
+    const secureNote = document.getElementById("secureNote");
+    const statusDot = document.getElementById("statusDot");
+    const statusText = document.getElementById("statusText");
+    const toastEl = document.getElementById("toast");
+    const modeChip = document.getElementById("modeChip");
+    const handsChip = document.getElementById("handsChip");
+    const faceChip = document.getElementById("faceChip");
+    const eyeChip = document.getElementById("eyeChip");
+    const gestureHelp = document.getElementById("gestureHelp");
+    const freezeBanner = document.getElementById("freezeBanner");
+    const resumeButton = document.getElementById("resumeButton");
+    const faceToggle = document.getElementById("faceToggle");
+    const maskUpload = document.getElementById("maskUpload");
+    const maskTypeLabel = document.getElementById("maskTypeLabel");
+    const drawControls = document.getElementById("drawControls");
+    const spiderControls = document.getElementById("spiderControls");
+    const homelanderControls = document.getElementById("homelanderControls");
+    const drawColorInput = document.getElementById("drawColor");
+    const drawColorCode = document.getElementById("drawColorCode");
+    const drawColorText = document.getElementById("drawColorText");
+    const brushSizeInput = document.getElementById("brushSize");
+    const brushSizeValue = document.getElementById("brushSizeValue");
+    const spiderColorInput = document.getElementById("spiderColor");
+    const spiderColorCode = document.getElementById("spiderColorCode");
+    const spiderColorText = document.getElementById("spiderColorText");
+    const webSizeInput = document.getElementById("webSize");
+    const webSizeValue = document.getElementById("webSizeValue");
+    const drawBlurToggle = document.getElementById("drawBlurToggle");
+    const spiderBlurToggle = document.getElementById("spiderBlurToggle");
+    const homelanderBlurToggle = document.getElementById("homelanderBlurToggle");
+    const attackModeLabel = document.getElementById("attackModeLabel");
+    const laserColorInput = document.getElementById("laserColor");
+    const laserColorCode = document.getElementById("laserColorCode");
+    const laserColorText = document.getElementById("laserColorText");
+    const laserSizeInput = document.getElementById("laserSize");
+    const laserSizeValue = document.getElementById("laserSizeValue");
+    const clearButton = document.getElementById("clearButton");
+    const saveButton = document.getElementById("saveButton");
+
+    const HAND_CONNECTIONS = [
+      [0,1],[1,2],[2,3],[3,4],
+      [0,5],[5,6],[6,7],[7,8],
+      [5,9],[9,10],[10,11],[11,12],
+      [9,13],[13,14],[14,15],[15,16],
+      [13,17],[17,18],[18,19],[19,20],
+      [0,17]
+    ];
+
+    const app = {
+      mode: "draw",
+      running: false,
+      stream: null,
+      handLandmarker: null,
+      faceLandmarker: null,
+      visionApi: null,
+      visionSource: null,
+      starting: false,
+      latestHands: [],
+      facePose: null,
+      faceEnabled: true,
+      frozen: false,
+      freezeRequested: false,
+      freezeRequestedAt: 0,
+      eyeClosedSince: 0,
+      eyeOpenSince: 0,
+      eyeFreezeArmed: true,
+      eyeIsClosed: false,
+      smoothedEyeRatio: null,
+      backgroundBlur: { draw: false, spider: false, homelander: false },
+      brushColor: "#39e7ff",
+      brushSize: 8,
+      spiderColor: "#4deaff",
+      webSize: 5,
+      homelanderAttack: "eyes",
+      laserColor: "#ff3030",
+      laserSize: 7,
+      laserFacePoints: null,
+      mask: { type: "emoji", emoji: "😎", image: null },
+      handTracks: new Map(),
+      gestureStates: new Map(),
+      renderMap: { scale: 1, drawW: 1, drawH: 1, offsetX: 0, offsetY: 0 },
+      dpr: 1,
+      lastHandVideoTime: -1,
+      lastFaceVideoTime: -1,
+      lastHandDetectAt: 0,
+      lastFaceDetectAt: 0,
+      lastResultAt: 0,
+      frameCount: 0,
+      fps: 0,
+      fpsWindowStart: performance.now(),
+      toastTimer: null,
+      lastFrameNow: 0
+    };
+
+    function setStatus(type, text) {
+      statusDot.className = `status-dot${type ? ` ${type}` : ""}`;
+      statusText.textContent = text;
+    }
+
+    function showToast(text) {
+      toastEl.textContent = text;
+      toastEl.classList.add("show");
+      clearTimeout(app.toastTimer);
+      app.toastTimer = setTimeout(() => toastEl.classList.remove("show"), 1500);
+    }
+
+    function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function normalizeUprightAngle(angle) {
+      const halfTurn = Math.PI;
+      const quarterTurn = Math.PI / 2;
+      while (angle > halfTurn) angle -= Math.PI * 2;
+      while (angle < -halfTurn) angle += Math.PI * 2;
+      if (angle > quarterTurn) angle -= halfTurn;
+      if (angle < -quarterTurn) angle += halfTurn;
+      return angle;
+    }
+    function distance2D(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+    function midpoint(a, b) { return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: ((a.z || 0) + (b.z || 0)) / 2 }; }
+    function averagePoints(points) {
+      if (!points.length) return { x: 0, y: 0 };
+      return points.reduce((acc, point) => ({
+        x: acc.x + point.x / points.length,
+        y: acc.y + point.y / points.length
+      }), { x: 0, y: 0 });
+    }
+
+    function hexToRgba(hex, alpha) {
+      const clean = hex.replace("#", "");
+      const value = parseInt(clean.length === 3 ? clean.split("").map(c => c + c).join("") : clean, 16);
+      const r = (value >> 16) & 255;
+      const g = (value >> 8) & 255;
+      const b = value & 255;
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function resizeCanvases(force = false) {
+      const rect = viewer.getBoundingClientRect();
+      const nextDpr = Math.min(window.devicePixelRatio || 1, 2);
+      const width = Math.max(1, Math.round(rect.width * nextDpr));
+      const height = Math.max(1, Math.round(rect.height * nextDpr));
+      if (!force && stageCanvas.width === width && stageCanvas.height === height) return;
+
+      const oldPaint = document.createElement("canvas");
+      oldPaint.width = paintCanvas.width || width;
+      oldPaint.height = paintCanvas.height || height;
+      if (paintCanvas.width && paintCanvas.height) {
+        oldPaint.getContext("2d").drawImage(paintCanvas, 0, 0);
+      }
+
+      const oldFreeze = document.createElement("canvas");
+      oldFreeze.width = freezeCanvas.width || width;
+      oldFreeze.height = freezeCanvas.height || height;
+      if (app.frozen && freezeCanvas.width && freezeCanvas.height) {
+        oldFreeze.getContext("2d").drawImage(freezeCanvas, 0, 0);
+      }
+
+      stageCanvas.width = width;
+      stageCanvas.height = height;
+      freezeCanvas.width = width;
+      freezeCanvas.height = height;
+      paintCanvas.width = width;
+      paintCanvas.height = height;
+      app.dpr = nextDpr;
+
+      if (oldPaint.width && oldPaint.height) {
+        paintCtx.drawImage(oldPaint, 0, 0, oldPaint.width, oldPaint.height, 0, 0, width, height);
+      }
+      if (app.frozen && oldFreeze.width && oldFreeze.height) {
+        freezeCtx.drawImage(oldFreeze, 0, 0, oldFreeze.width, oldFreeze.height, 0, 0, width, height);
+      }
+      updateRenderMap();
+    }
+
+    function updateRenderMap() {
+      const sourceW = video.videoWidth || 1280;
+      const sourceH = video.videoHeight || 720;
+      const scale = Math.max(stageCanvas.width / sourceW, stageCanvas.height / sourceH);
+      const drawW = sourceW * scale;
+      const drawH = sourceH * scale;
+      app.renderMap = {
+        scale,
+        drawW,
+        drawH,
+        offsetX: (stageCanvas.width - drawW) / 2,
+        offsetY: (stageCanvas.height - drawH) / 2
+      };
+    }
+
+    function toCanvas(point) {
+      const m = app.renderMap;
+      return {
+        x: m.offsetX + (1 - point.x) * m.drawW,
+        y: m.offsetY + point.y * m.drawH
+      };
+    }
+
+    function smoothLandmarks(id, raw, now) {
+      const track = app.handTracks.get(id);
+      const alpha = 0.46;
+      let points;
+      if (!track || track.points.length !== raw.length) {
+        points = raw.map(p => ({ x: p.x, y: p.y, z: p.z || 0 }));
+      } else {
+        points = raw.map((p, i) => ({
+          x: lerp(track.points[i].x, p.x, alpha),
+          y: lerp(track.points[i].y, p.y, alpha),
+          z: lerp(track.points[i].z, p.z || 0, alpha)
+        }));
+      }
+      app.handTracks.set(id, { points, lastSeen: now });
+      return points;
+    }
+
+    function isHandOpen(landmarks) {
+      const tips = [8, 12, 16, 20];
+      const roots = [5, 9, 13, 17];
+      return tips.every((tip, i) => landmarks[tip].y < landmarks[roots[i]].y);
+    }
+
+    function getPalmCenter(landmarks) {
+      const ids = [0, 5, 9, 13, 17];
+      const sum = ids.reduce((acc, id) => {
+        acc.x += landmarks[id].x;
+        acc.y += landmarks[id].y;
+        acc.z += landmarks[id].z || 0;
+        return acc;
+      }, { x: 0, y: 0, z: 0 });
+      return { x: sum.x / ids.length, y: sum.y / ids.length, z: sum.z / ids.length };
+    }
+
+    function processHandResult(result, now) {
+      const hands = [];
+      const seenIds = new Set();
+      const landmarksList = result?.landmarks || [];
+      const handednessList = result?.handednesses || [];
+
+      landmarksList.forEach((raw, index) => {
+        const label = handednessList[index]?.[0]?.categoryName || `Hand ${index + 1}`;
+        let id = label;
+        if (seenIds.has(id)) id = `${label}-${index}`;
+        seenIds.add(id);
+
+        const landmarks = smoothLandmarks(id, raw, now);
+        const pinchDistance = distance2D(landmarks[4], landmarks[8]);
+        const pinch = pinchDistance < 0.06;
+        const rawOpen = isHandOpen(landmarks);
+        const open = rawOpen && !pinch;
+
+        hands.push({
+          id,
+          label,
+          landmarks,
+          pinchDistance,
+          pinch,
+          open,
+          pinchPoint: midpoint(landmarks[4], landmarks[8]),
+          palmCenter: getPalmCenter(landmarks)
+        });
+      });
+
+      for (const [id, track] of app.handTracks.entries()) {
+        if (now - track.lastSeen > 450) {
+          app.handTracks.delete(id);
+          app.gestureStates.delete(id);
+        }
+      }
+
+      app.latestHands = hands;
+      app.lastResultAt = now;
+      handsChip.textContent = `手部 · ${hands.length}`;
+      updateGestureActions(hands, now);
+    }
+
+    function gestureState(id) {
+      if (!app.gestureStates.has(id)) {
+        app.gestureStates.set(id, {
+          previousPinchPoint: null,
+          openSince: 0,
+          clearLatched: false
+        });
+      }
+      return app.gestureStates.get(id);
+    }
+
+    function updateGestureActions(hands, now) {
+      // 闭眼定格倒计时期间暂停绘画/清空手势，避免用户为定格画面时误清除作品。
+      if (app.eyeClosedSince) {
+        for (const state of app.gestureStates.values()) {
+          state.previousPinchPoint = null;
+          state.openSince = 0;
+          state.clearLatched = false;
+        }
+        return;
+      }
+
+      for (const hand of hands) {
+        const state = gestureState(hand.id);
+
+        if (app.mode === "draw" && hand.pinch) {
+          const point = toCanvas(hand.pinchPoint);
+          if (state.previousPinchPoint) {
+            const jump = distance2D(point, state.previousPinchPoint);
+            if (jump < Math.max(stageCanvas.width, stageCanvas.height) * 0.22) {
+              drawPaintSegment(state.previousPinchPoint, point);
+            }
+          } else {
+            drawPaintDot(point);
+          }
+          state.previousPinchPoint = point;
+        } else {
+          state.previousPinchPoint = null;
+        }
+
+        if (app.mode === "draw" && hand.open) {
+          if (!state.openSince) state.openSince = now;
+          if (!state.clearLatched && now - state.openSince >= 500) {
+            clearPaint(false);
+            state.clearLatched = true;
+            showToast("张开手掌：画布已清空");
+          }
+        } else {
+          state.openSince = 0;
+          state.clearLatched = false;
+        }
+      }
+    }
+
+    function drawPaintSegment(a, b) {
+      const width = app.brushSize * app.dpr;
+      paintCtx.save();
+      paintCtx.strokeStyle = app.brushColor;
+      paintCtx.lineWidth = width;
+      paintCtx.lineCap = "round";
+      paintCtx.lineJoin = "round";
+      paintCtx.shadowColor = app.brushColor;
+      paintCtx.shadowBlur = Math.max(2, width * 0.7);
+      paintCtx.beginPath();
+      paintCtx.moveTo(a.x, a.y);
+      paintCtx.lineTo(b.x, b.y);
+      paintCtx.stroke();
+      paintCtx.restore();
+    }
+
+    function drawPaintDot(point) {
+      const radius = Math.max(1, app.brushSize * app.dpr * 0.5);
+      paintCtx.save();
+      paintCtx.fillStyle = app.brushColor;
+      paintCtx.shadowColor = app.brushColor;
+      paintCtx.shadowBlur = radius * 1.5;
+      paintCtx.beginPath();
+      paintCtx.arc(point.x, point.y, radius, 0, Math.PI * 2);
+      paintCtx.fill();
+      paintCtx.restore();
+    }
+
+    function clearPaint(withToast = true) {
+      if (app.frozen) {
+        if (withToast) showToast("画面已定格，请先继续实时画面");
+        return;
+      }
+      paintCtx.clearRect(0, 0, paintCanvas.width, paintCanvas.height);
+      for (const state of app.gestureStates.values()) state.previousPinchPoint = null;
+      if (withToast) showToast("画布已清空");
+    }
+
+    function smoothFacePose(next) {
+      if (!app.facePose) {
+        app.facePose = next;
+        return;
+      }
+
+      // 面部遮挡采用更强的分量平滑，避免检测细微波动导致贴图抖动或闪烁。
+      const positionAlpha = 0.2;
+      const sizeAlpha = 0.14;
+      const angleAlpha = 0.16;
+      const angleDelta = Math.atan2(
+        Math.sin(next.angle - app.facePose.angle),
+        Math.cos(next.angle - app.facePose.angle)
+      );
+      app.facePose = {
+        x: lerp(app.facePose.x, next.x, positionAlpha),
+        y: lerp(app.facePose.y, next.y, positionAlpha),
+        width: lerp(app.facePose.width, next.width, sizeAlpha),
+        height: lerp(app.facePose.height, next.height, sizeAlpha),
+        angle: normalizeUprightAngle(app.facePose.angle + angleDelta * angleAlpha),
+        lastSeen: next.lastSeen
+      };
+    }
+
+    function eyeAspectRatio(face, indices) {
+      const points = indices.map(index => toCanvas(face[index]));
+      const horizontal = Math.max(1, distance2D(points[0], points[3]));
+      const verticalA = distance2D(points[1], points[5]);
+      const verticalB = distance2D(points[2], points[4]);
+      return (verticalA + verticalB) / (2 * horizontal);
+    }
+
+    function setEyeChip(text, state = "") {
+      eyeChip.textContent = text;
+      eyeChip.classList.toggle("eye-countdown", state === "countdown");
+      eyeChip.classList.toggle("frozen", state === "frozen");
+    }
+
+    function resetEyeCountdown(text = "闭眼定格 · 就绪") {
+      app.eyeClosedSince = 0;
+      app.eyeIsClosed = false;
+      setEyeChip(text);
+    }
+
+    function processEyeFreeze(face, now) {
+      if (!face) {
+        resetEyeCountdown("闭眼定格 · 等待面部");
+        app.smoothedEyeRatio = null;
+        return;
+      }
+
+      // 以双眼纵横比判断闭眼，并使用平滑 + 双阈值滞回减少眨眼和抖动误触。
+      const rightRatio = eyeAspectRatio(face, [33, 160, 158, 133, 153, 144]);
+      const leftRatio = eyeAspectRatio(face, [362, 385, 387, 263, 373, 380]);
+      // 取双眼纵横比中的较大值：只有左右眼都低于阈值才会进入闭眼状态，单眼眨眼不会触发。
+      const ratio = Math.max(rightRatio, leftRatio);
+      app.smoothedEyeRatio = app.smoothedEyeRatio == null
+        ? ratio
+        : lerp(app.smoothedEyeRatio, ratio, 0.38);
+
+      const threshold = app.eyeIsClosed ? EYE_REOPEN_THRESHOLD : EYE_CLOSE_THRESHOLD;
+      app.eyeIsClosed = app.smoothedEyeRatio < threshold;
+
+      if (app.eyeIsClosed) {
+        app.eyeOpenSince = 0;
+        if (!app.eyeFreezeArmed) {
+          app.eyeClosedSince = 0;
+          setEyeChip("闭眼定格 · 请先睁眼");
+          return;
+        }
+
+        if (!app.eyeClosedSince) app.eyeClosedSince = now;
+        const elapsed = now - app.eyeClosedSince;
+        const remaining = Math.max(0, EYE_HOLD_MS - elapsed);
+        setEyeChip(`闭眼定格 · ${(remaining / 1000).toFixed(1)}s`, "countdown");
+
+        if (elapsed >= EYE_HOLD_MS && !app.freezeRequested && !app.frozen) {
+          app.freezeRequested = true;
+          app.freezeRequestedAt = now;
+          app.eyeFreezeArmed = false;
+        }
+      } else {
+        app.eyeClosedSince = 0;
+        if (!app.eyeFreezeArmed) {
+          if (!app.eyeOpenSince) app.eyeOpenSince = now;
+          if (now - app.eyeOpenSince >= 500) {
+            app.eyeFreezeArmed = true;
+            app.eyeOpenSince = 0;
+            setEyeChip("闭眼定格 · 就绪");
+          } else {
+            setEyeChip("闭眼定格 · 正在重新待命");
+          }
+        } else {
+          app.eyeOpenSince = 0;
+          setEyeChip("闭眼定格 · 就绪");
+        }
+      }
+    }
+
+    function processFaceResult(result, now) {
+      const face = result?.faceLandmarks?.[0];
+      processEyeFreeze(face, now);
+      if (!face) {
+        // 短暂漏检时保留上一帧姿态，避免遮挡图片反复消失/出现。
+        if (app.facePose && now - app.facePose.lastSeen > 1000) app.facePose = null;
+        if (app.laserFacePoints && now - app.laserFacePoints.lastSeen > 700) app.laserFacePoints = null;
+        return;
+      }
+
+      const leftTemple = toCanvas(face[234]);
+      const rightTemple = toCanvas(face[454]);
+      const leftEye = toCanvas(face[33]);
+      const rightEye = toCanvas(face[263]);
+      const eyeA = averagePoints([33, 133, 159, 145].map(index => toCanvas(face[index])));
+      const eyeB = averagePoints([362, 263, 386, 374].map(index => toCanvas(face[index])));
+      if (!app.laserFacePoints) {
+        app.laserFacePoints = { eyeA, eyeB, lastSeen: now };
+      } else {
+        const alpha = 0.24;
+        app.laserFacePoints = {
+          eyeA: { x: lerp(app.laserFacePoints.eyeA.x, eyeA.x, alpha), y: lerp(app.laserFacePoints.eyeA.y, eyeA.y, alpha) },
+          eyeB: { x: lerp(app.laserFacePoints.eyeB.x, eyeB.x, alpha), y: lerp(app.laserFacePoints.eyeB.y, eyeB.y, alpha) },
+          lastSeen: now
+        };
+      }
+      const forehead = toCanvas(face[10]);
+      const chin = toCanvas(face[152]);
+      const templeMid = midpoint(leftTemple, rightTemple);
+      const verticalMid = midpoint(forehead, chin);
+      const templeWidth = distance2D(leftTemple, rightTemple);
+      const faceHeight = distance2D(forehead, chin);
+      const width = templeWidth * 1.38;
+      const height = Math.max(width * 1.16, faceHeight * 1.28);
+      const rawAngle = Math.atan2(rightEye.y - leftEye.y, rightEye.x - leftEye.x);
+      // 镜像画面会让眼睛连线方向相差 180°；归一化后始终保持贴图正立。
+      const angle = clamp(normalizeUprightAngle(rawAngle), -Math.PI / 3, Math.PI / 3);
+
+      smoothFacePose({
+        x: templeMid.x,
+        y: lerp(templeMid.y, verticalMid.y, 0.78) + height * 0.015,
+        width,
+        height,
+        angle,
+        lastSeen: now
+      });
+    }
+
+    function drawVideoTreatment() {
+      // 摄像头由独立的 HTMLVideoElement 稳定呈现；Canvas 只绘制透明叠加层。
+      // 这样 MediaPipe 同步推理造成短暂主线程阻塞时，底层视频仍可平稳播放。
+      const vignette = stageCtx.createRadialGradient(
+        stageCanvas.width * 0.5,
+        stageCanvas.height * 0.46,
+        Math.min(stageCanvas.width, stageCanvas.height) * 0.1,
+        stageCanvas.width * 0.5,
+        stageCanvas.height * 0.5,
+        Math.max(stageCanvas.width, stageCanvas.height) * 0.76
+      );
+      vignette.addColorStop(0, "rgba(0,0,0,0)");
+      vignette.addColorStop(1, "rgba(1,4,14,0.30)");
+      stageCtx.fillStyle = vignette;
+      stageCtx.fillRect(0, 0, stageCanvas.width, stageCanvas.height);
+    }
+
+    function drawHandSkeleton(hand) {
+      const points = hand.landmarks.map(toCanvas);
+      stageCtx.save();
+      const activeColor = app.mode === "draw"
+        ? app.brushColor
+        : app.mode === "spider"
+          ? app.spiderColor
+          : app.laserColor;
+      const effectActive = hand.pinch || (app.mode === "homelander" && hand.open);
+      stageCtx.strokeStyle = effectActive
+        ? hexToRgba(activeColor, 0.48)
+        : "rgba(119, 178, 255, 0.23)";
+      stageCtx.lineWidth = Math.max(1, app.dpr * 1.1);
+      stageCtx.beginPath();
+      for (const [a, b] of HAND_CONNECTIONS) {
+        stageCtx.moveTo(points[a].x, points[a].y);
+        stageCtx.lineTo(points[b].x, points[b].y);
+      }
+      stageCtx.stroke();
+
+      stageCtx.fillStyle = "rgba(179, 213, 255, 0.58)";
+      for (const id of [0, 4, 8, 12, 16, 20]) {
+        stageCtx.beginPath();
+        stageCtx.arc(points[id].x, points[id].y, 2.2 * app.dpr, 0, Math.PI * 2);
+        stageCtx.fill();
+      }
+      stageCtx.restore();
+    }
+
+    function drawDrawingFeedback(hand, now) {
+      const state = gestureState(hand.id);
+      if (hand.pinch) {
+        const p = toCanvas(hand.pinchPoint);
+        const radius = (app.brushSize * 0.5 + 8) * app.dpr;
+        stageCtx.save();
+        stageCtx.strokeStyle = app.brushColor;
+        stageCtx.lineWidth = 2 * app.dpr;
+        stageCtx.shadowColor = app.brushColor;
+        stageCtx.shadowBlur = 14 * app.dpr;
+        stageCtx.beginPath();
+        stageCtx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+        stageCtx.stroke();
+        stageCtx.restore();
+      }
+
+      if (hand.open && state.openSince) {
+        const p = toCanvas(hand.palmCenter);
+        const progress = clamp((now - state.openSince) / 500, 0, 1);
+        const radius = 29 * app.dpr;
+        stageCtx.save();
+        stageCtx.lineWidth = 4 * app.dpr;
+        stageCtx.strokeStyle = "rgba(255,255,255,0.18)";
+        stageCtx.beginPath();
+        stageCtx.arc(p.x, p.y, radius, -Math.PI / 2, Math.PI * 1.5);
+        stageCtx.stroke();
+        stageCtx.strokeStyle = progress >= 1 ? "#31f5a6" : "#ffc857";
+        stageCtx.shadowColor = stageCtx.strokeStyle;
+        stageCtx.shadowBlur = 10 * app.dpr;
+        stageCtx.beginPath();
+        stageCtx.arc(p.x, p.y, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
+        stageCtx.stroke();
+        stageCtx.restore();
+      }
+    }
+
+    function strokeGlowingPath(drawPath, color, width, glow = 18) {
+      stageCtx.save();
+      stageCtx.lineCap = "round";
+      stageCtx.lineJoin = "round";
+
+      stageCtx.strokeStyle = hexToRgba(color, 0.18);
+      stageCtx.lineWidth = width * 4.2;
+      stageCtx.shadowColor = color;
+      stageCtx.shadowBlur = glow * app.dpr;
+      stageCtx.beginPath();
+      drawPath(stageCtx);
+      stageCtx.stroke();
+
+      stageCtx.strokeStyle = hexToRgba(color, 0.56);
+      stageCtx.lineWidth = width * 2.1;
+      stageCtx.shadowBlur = glow * 0.7 * app.dpr;
+      stageCtx.beginPath();
+      drawPath(stageCtx);
+      stageCtx.stroke();
+
+      stageCtx.strokeStyle = "rgba(235, 253, 255, 0.96)";
+      stageCtx.lineWidth = Math.max(app.dpr, width * 0.54);
+      stageCtx.shadowBlur = 4 * app.dpr;
+      stageCtx.beginPath();
+      drawPath(stageCtx);
+      stageCtx.stroke();
+      stageCtx.restore();
+    }
+
+    function drawEnergyFrame(openHands, now) {
+      const sorted = [...openHands].sort((a, b) => toCanvas(a.palmCenter).x - toCanvas(b.palmCenter).x);
+      const a = sorted[0];
+      const b = sorted[1];
+      const points = [
+        toCanvas(a.landmarks[4]),
+        toCanvas(a.landmarks[8]),
+        toCanvas(b.landmarks[8]),
+        toCanvas(b.landmarks[4])
+      ];
+      const width = app.webSize * app.dpr;
+      const center = points.reduce((acc, p) => ({ x: acc.x + p.x / 4, y: acc.y + p.y / 4 }), { x: 0, y: 0 });
+      const pulse = 0.5 + Math.sin(now * 0.006) * 0.5;
+
+      stageCtx.save();
+      const gradient = stageCtx.createRadialGradient(center.x, center.y, 0, center.x, center.y, Math.max(80, distance2D(points[0], points[2]) * 0.65));
+      gradient.addColorStop(0, hexToRgba(app.spiderColor, 0.12 + pulse * 0.05));
+      gradient.addColorStop(1, hexToRgba(app.spiderColor, 0));
+      stageCtx.fillStyle = gradient;
+      stageCtx.beginPath();
+      stageCtx.moveTo(points[0].x, points[0].y);
+      for (let i = 1; i < points.length; i++) stageCtx.lineTo(points[i].x, points[i].y);
+      stageCtx.closePath();
+      stageCtx.fill();
+      stageCtx.restore();
+
+      strokeGlowingPath(ctx => {
+        ctx.moveTo(points[0].x, points[0].y);
+        for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
+        ctx.closePath();
+      }, app.spiderColor, width, 24);
+
+      const ringRadius = (5 + pulse * 4) * app.dpr;
+      stageCtx.save();
+      stageCtx.fillStyle = "rgba(240, 254, 255, 0.95)";
+      stageCtx.shadowColor = app.spiderColor;
+      stageCtx.shadowBlur = 18 * app.dpr;
+      for (const p of points) {
+        stageCtx.beginPath();
+        stageCtx.arc(p.x, p.y, ringRadius, 0, Math.PI * 2);
+        stageCtx.fill();
+      }
+      stageCtx.restore();
+
+      const scanT = (now * 0.00028) % 1;
+      for (let edge = 0; edge < 4; edge++) {
+        const p1 = points[edge];
+        const p2 = points[(edge + 1) % 4];
+        const t = (scanT + edge * 0.23) % 1;
+        const x = lerp(p1.x, p2.x, t);
+        const y = lerp(p1.y, p2.y, t);
+        stageCtx.save();
+        stageCtx.fillStyle = "white";
+        stageCtx.shadowColor = app.spiderColor;
+        stageCtx.shadowBlur = 16 * app.dpr;
+        stageCtx.beginPath();
+        stageCtx.arc(x, y, 3.2 * app.dpr, 0, Math.PI * 2);
+        stageCtx.fill();
+        stageCtx.restore();
+      }
+    }
+
+    function elasticPoints(start, end, now, phase = 0) {
+      const points = [];
+      const dx = end.x - start.x;
+      const dy = end.y - start.y;
+      const length = Math.max(1, Math.hypot(dx, dy));
+      const nx = -dy / length;
+      const ny = dx / length;
+      const amplitude = Math.min(34 * app.dpr, length * 0.075);
+      const segments = 30;
+      for (let i = 0; i <= segments; i++) {
+        const t = i / segments;
+        const envelope = Math.sin(Math.PI * t);
+        const wave = Math.sin(t * Math.PI * 7 - now * 0.012 + phase) * amplitude * envelope;
+        const sag = Math.sin(Math.PI * t) * amplitude * 0.23;
+        points.push({
+          x: start.x + dx * t + nx * wave,
+          y: start.y + dy * t + ny * wave + sag
+        });
+      }
+      return points;
+    }
+
+    function tracePoints(ctx, points) {
+      ctx.moveTo(points[0].x, points[0].y);
+      for (let i = 1; i < points.length - 1; i++) {
+        const midX = (points[i].x + points[i + 1].x) / 2;
+        const midY = (points[i].y + points[i + 1].y) / 2;
+        ctx.quadraticCurveTo(points[i].x, points[i].y, midX, midY);
+      }
+      const last = points[points.length - 1];
+      ctx.lineTo(last.x, last.y);
+    }
+
+    function drawElasticWeb(pinchHand, openHand, now) {
+      const start = toCanvas(pinchHand.pinchPoint);
+      const end = toCanvas(openHand.palmCenter);
+      const width = app.webSize * app.dpr;
+      const main = elasticPoints(start, end, now, 0);
+
+      strokeGlowingPath(ctx => tracePoints(ctx, main), app.spiderColor, width, 20);
+
+      stageCtx.save();
+      stageCtx.strokeStyle = hexToRgba(app.spiderColor, 0.48);
+      stageCtx.lineWidth = Math.max(0.75 * app.dpr, width * 0.26);
+      stageCtx.shadowColor = app.spiderColor;
+      stageCtx.shadowBlur = 8 * app.dpr;
+      for (const phase of [-1.1, 1.2]) {
+        const strand = elasticPoints(start, end, now, phase);
+        stageCtx.beginPath();
+        tracePoints(stageCtx, strand);
+        stageCtx.stroke();
+      }
+      stageCtx.restore();
+
+      stageCtx.save();
+      stageCtx.strokeStyle = hexToRgba(app.spiderColor, 0.54);
+      stageCtx.lineWidth = Math.max(0.8 * app.dpr, width * 0.22);
+      for (let i = 4; i < main.length - 3; i += 5) {
+        const t = i / (main.length - 1);
+        const sideA = elasticPoints(start, end, now, -1.1)[i];
+        const sideB = elasticPoints(start, end, now, 1.2)[i];
+        stageCtx.beginPath();
+        stageCtx.moveTo(sideA.x, sideA.y);
+        stageCtx.quadraticCurveTo(main[i].x, main[i].y + 6 * app.dpr * Math.sin(t * Math.PI), sideB.x, sideB.y);
+        stageCtx.stroke();
+      }
+      stageCtx.restore();
+
+      stageCtx.save();
+      stageCtx.fillStyle = "white";
+      stageCtx.shadowColor = app.spiderColor;
+      stageCtx.shadowBlur = 22 * app.dpr;
+      for (const p of [start, end]) {
+        stageCtx.beginPath();
+        stageCtx.arc(p.x, p.y, (4 + app.webSize * 0.45) * app.dpr, 0, Math.PI * 2);
+        stageCtx.fill();
+      }
+      stageCtx.restore();
+    }
+
+    function drawSpiderEffects(hands, now) {
+      const openHands = hands.filter(h => h.open);
+      const pinchHands = hands.filter(h => h.pinch);
+      if (openHands.length >= 2) drawEnergyFrame(openHands.slice(0, 2), now);
+
+      const pinchHand = pinchHands.find(p => openHands.some(o => o.id !== p.id));
+      const openHand = pinchHand ? openHands.find(o => o.id !== pinchHand.id) : null;
+      if (pinchHand && openHand) drawElasticWeb(pinchHand, openHand, now);
+
+      if (pinchHands.length === 1 && !openHand) {
+        const p = toCanvas(pinchHands[0].pinchPoint);
+        const pulse = 10 + Math.sin(now * 0.012) * 4;
+        stageCtx.save();
+        stageCtx.strokeStyle = app.spiderColor;
+        stageCtx.lineWidth = 2 * app.dpr;
+        stageCtx.shadowColor = app.spiderColor;
+        stageCtx.shadowBlur = 18 * app.dpr;
+        stageCtx.beginPath();
+        stageCtx.arc(p.x, p.y, pulse * app.dpr, 0, Math.PI * 2);
+        stageCtx.stroke();
+        stageCtx.restore();
+      }
+    }
+
+    function laserPathPoints(start, end, now, phase = 0) {
+      const dx = end.x - start.x;
+      const dy = end.y - start.y;
+      const length = Math.max(1, Math.hypot(dx, dy));
+      const nx = -dy / length;
+      const ny = dx / length;
+      const segments = 18;
+      const amplitude = Math.min(4.5 * app.dpr, length * 0.009);
+      const points = [];
+      for (let i = 0; i <= segments; i++) {
+        const t = i / segments;
+        const envelope = Math.sin(Math.PI * t);
+        const jitter = (
+          Math.sin(t * Math.PI * 13 - now * 0.045 + phase) * 0.68 +
+          Math.sin(t * Math.PI * 29 + now * 0.031 + phase * 1.7) * 0.32
+        ) * amplitude * envelope;
+        points.push({
+          x: start.x + dx * t + nx * jitter,
+          y: start.y + dy * t + ny * jitter
+        });
+      }
+      return points;
+    }
+
+    function drawLaserImpact(point, now, scale = 1) {
+      const pulse = 0.78 + Math.sin(now * 0.025) * 0.22;
+      const radius = (10 + app.laserSize * 0.75) * app.dpr * scale;
+      stageCtx.save();
+      stageCtx.globalCompositeOperation = "lighter";
+      const glow = stageCtx.createRadialGradient(point.x, point.y, 0, point.x, point.y, radius * 2.5);
+      glow.addColorStop(0, "rgba(255,255,255,0.98)");
+      glow.addColorStop(0.16, hexToRgba(app.laserColor, 0.95));
+      glow.addColorStop(1, hexToRgba(app.laserColor, 0));
+      stageCtx.fillStyle = glow;
+      stageCtx.beginPath();
+      stageCtx.arc(point.x, point.y, radius * 2.5, 0, Math.PI * 2);
+      stageCtx.fill();
+
+      stageCtx.strokeStyle = hexToRgba(app.laserColor, 0.72);
+      stageCtx.lineWidth = 1.5 * app.dpr;
+      stageCtx.shadowColor = app.laserColor;
+      stageCtx.shadowBlur = 12 * app.dpr;
+      stageCtx.beginPath();
+      stageCtx.arc(point.x, point.y, radius * pulse, 0, Math.PI * 2);
+      stageCtx.stroke();
+      stageCtx.restore();
+    }
+
+    function drawLaserBeam(start, end, now, phase = 0, widthScale = 1) {
+      const points = laserPathPoints(start, end, now, phase);
+      const width = app.laserSize * app.dpr * widthScale;
+      stageCtx.save();
+      stageCtx.globalCompositeOperation = "lighter";
+      stageCtx.lineCap = "round";
+      stageCtx.lineJoin = "round";
+
+      const passes = [
+        { color: hexToRgba(app.laserColor, 0.16), width: width * 6.5, blur: 30 },
+        { color: hexToRgba(app.laserColor, 0.42), width: width * 3.2, blur: 20 },
+        { color: app.laserColor, width: width * 1.35, blur: 12 },
+        { color: "rgba(255,245,245,0.98)", width: Math.max(app.dpr, width * 0.42), blur: 4 }
+      ];
+
+      for (const pass of passes) {
+        stageCtx.strokeStyle = pass.color;
+        stageCtx.lineWidth = pass.width;
+        stageCtx.shadowColor = app.laserColor;
+        stageCtx.shadowBlur = pass.blur * app.dpr;
+        stageCtx.beginPath();
+        tracePoints(stageCtx, points);
+        stageCtx.stroke();
+      }
+      stageCtx.restore();
+      drawLaserImpact(end, now, widthScale);
+    }
+
+    function drawEmitterGlow(point, now, scale = 1) {
+      const pulse = 0.72 + Math.sin(now * 0.02) * 0.28;
+      const radius = (7 + app.laserSize * 0.72) * app.dpr * scale;
+      stageCtx.save();
+      stageCtx.globalCompositeOperation = "lighter";
+      const glow = stageCtx.createRadialGradient(point.x, point.y, 0, point.x, point.y, radius * 2.8);
+      glow.addColorStop(0, "rgba(255,255,255,1)");
+      glow.addColorStop(0.2, hexToRgba(app.laserColor, 0.95));
+      glow.addColorStop(1, hexToRgba(app.laserColor, 0));
+      stageCtx.fillStyle = glow;
+      stageCtx.beginPath();
+      stageCtx.arc(point.x, point.y, radius * (2.2 + pulse * 0.6), 0, Math.PI * 2);
+      stageCtx.fill();
+      stageCtx.restore();
+    }
+
+    function rayToCanvasEdge(start, direction) {
+      const magnitude = Math.max(0.0001, Math.hypot(direction.x, direction.y));
+      const dx = direction.x / magnitude;
+      const dy = direction.y / magnitude;
+      const candidates = [];
+      if (dx > 0.0001) candidates.push((stageCanvas.width - start.x) / dx);
+      if (dx < -0.0001) candidates.push((0 - start.x) / dx);
+      if (dy > 0.0001) candidates.push((stageCanvas.height - start.y) / dy);
+      if (dy < -0.0001) candidates.push((0 - start.y) / dy);
+      const t = Math.min(...candidates.filter(value => value > 0));
+      const distance = Number.isFinite(t) ? t : Math.max(stageCanvas.width, stageCanvas.height);
+      return { x: start.x + dx * distance, y: start.y + dy * distance };
+    }
+
+    function drawEyeLaser(hands, now) {
+      const face = app.laserFacePoints;
+      if (!face || now - face.lastSeen > 700) return;
+
+      drawEmitterGlow(face.eyeA, now, 0.72);
+      drawEmitterGlow(face.eyeB, now + 90, 0.72);
+
+      const targetHand = hands.find(hand => hand.pinch);
+      if (!targetHand) return;
+      const target = toCanvas(targetHand.pinchPoint);
+      drawLaserBeam(face.eyeA, target, now, 0.15, 0.82);
+      drawLaserBeam(face.eyeB, target, now, 2.2, 0.82);
+
+      stageCtx.save();
+      stageCtx.strokeStyle = "rgba(255,245,245,0.88)";
+      stageCtx.lineWidth = 1.2 * app.dpr;
+      stageCtx.shadowColor = app.laserColor;
+      stageCtx.shadowBlur = 14 * app.dpr;
+      const radius = (17 + Math.sin(now * 0.018) * 3) * app.dpr;
+      stageCtx.beginPath();
+      stageCtx.arc(target.x, target.y, radius, 0, Math.PI * 2);
+      stageCtx.stroke();
+      stageCtx.beginPath();
+      stageCtx.moveTo(target.x - radius * 1.35, target.y);
+      stageCtx.lineTo(target.x - radius * 0.65, target.y);
+      stageCtx.moveTo(target.x + radius * 0.65, target.y);
+      stageCtx.lineTo(target.x + radius * 1.35, target.y);
+      stageCtx.moveTo(target.x, target.y - radius * 1.35);
+      stageCtx.lineTo(target.x, target.y - radius * 0.65);
+      stageCtx.moveTo(target.x, target.y + radius * 0.65);
+      stageCtx.lineTo(target.x, target.y + radius * 1.35);
+      stageCtx.stroke();
+      stageCtx.restore();
+    }
+
+    function drawPalmLasers(hands, now) {
+      const openHands = hands.filter(hand => hand.open);
+      openHands.forEach((hand, index) => {
+        const start = toCanvas(hand.palmCenter);
+        const fingerCenter = averagePoints([8, 12, 16, 20].map(id => toCanvas(hand.landmarks[id])));
+        let direction = { x: fingerCenter.x - start.x, y: fingerCenter.y - start.y };
+        if (Math.hypot(direction.x, direction.y) < 8 * app.dpr) {
+          const wrist = toCanvas(hand.landmarks[0]);
+          direction = { x: start.x - wrist.x, y: start.y - wrist.y };
+        }
+        const end = rayToCanvasEdge(start, direction);
+        drawEmitterGlow(start, now + index * 120, 1.15);
+        drawLaserBeam(start, end, now, index * 2.4, 1.08);
+
+        stageCtx.save();
+        stageCtx.strokeStyle = hexToRgba(app.laserColor, 0.75);
+        stageCtx.lineWidth = 2 * app.dpr;
+        stageCtx.shadowColor = app.laserColor;
+        stageCtx.shadowBlur = 16 * app.dpr;
+        const ring = (18 + app.laserSize * 0.7 + Math.sin(now * 0.015 + index) * 3) * app.dpr;
+        stageCtx.beginPath();
+        stageCtx.arc(start.x, start.y, ring, 0, Math.PI * 2);
+        stageCtx.stroke();
+        stageCtx.restore();
+      });
+    }
+
+    function drawHomelanderEffects(hands, now) {
+      if (app.homelanderAttack === "eyes") {
+        drawEyeLaser(hands, now);
+      } else {
+        drawPalmLasers(hands, now);
+      }
+    }
+
+    function drawFaceMask(now) {
+      const pose = app.facePose;
+      if (!app.faceEnabled || !pose) return;
+      const age = now - pose.lastSeen;
+      if (age > 1000) return;
+
+      stageCtx.save();
+      // 漏检后渐隐而非瞬间消失，进一步消除遮挡层闪烁。
+      stageCtx.globalAlpha = age <= 320 ? 1 : clamp(1 - (age - 320) / 680, 0, 1);
+      stageCtx.translate(pose.x, pose.y);
+      stageCtx.rotate(pose.angle);
+
+      stageCtx.shadowColor = "rgba(57, 231, 255, 0.35)";
+      stageCtx.shadowBlur = 14 * app.dpr;
+
+      if (app.mask.type === "image" && app.mask.image) {
+        const img = app.mask.image;
+        const imgRatio = img.naturalWidth / img.naturalHeight;
+        const boxRatio = pose.width / pose.height;
+        let drawW, drawH;
+        if (imgRatio > boxRatio) {
+          drawH = pose.height;
+          drawW = drawH * imgRatio;
+        } else {
+          drawW = pose.width;
+          drawH = drawW / imgRatio;
+        }
+
+        stageCtx.save();
+        stageCtx.beginPath();
+        stageCtx.ellipse(0, 0, pose.width * 0.51, pose.height * 0.51, 0, 0, Math.PI * 2);
+        stageCtx.clip();
+        stageCtx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+        stageCtx.restore();
+      } else {
+        stageCtx.fillStyle = "rgba(5, 10, 24, 0.82)";
+        stageCtx.beginPath();
+        stageCtx.ellipse(0, pose.height * 0.015, pose.width * 0.5, pose.height * 0.5, 0, 0, Math.PI * 2);
+        stageCtx.fill();
+
+        const fontSize = pose.height * 0.82;
+        stageCtx.textAlign = "center";
+        stageCtx.textBaseline = "middle";
+        stageCtx.font = `${fontSize}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+        stageCtx.save();
+        stageCtx.scale(clamp(pose.width / pose.height, 0.72, 1.15), 1);
+        stageCtx.fillText(app.mask.emoji, 0, pose.height * 0.025);
+        stageCtx.restore();
+      }
+      stageCtx.restore();
+    }
+
+    function drawCornerHUD(now) {
+      const padding = 18 * app.dpr;
+      const line = 18 * app.dpr;
+      stageCtx.save();
+      stageCtx.strokeStyle = "rgba(102, 219, 255, 0.38)";
+      stageCtx.lineWidth = app.dpr;
+      const w = stageCanvas.width;
+      const h = stageCanvas.height;
+      const corners = [
+        [padding, padding, 1, 1],
+        [w - padding, padding, -1, 1],
+        [padding, h - padding, 1, -1],
+        [w - padding, h - padding, -1, -1]
+      ];
+      for (const [x, y, sx, sy] of corners) {
+        stageCtx.beginPath();
+        stageCtx.moveTo(x + sx * line, y);
+        stageCtx.lineTo(x, y);
+        stageCtx.lineTo(x, y + sy * line);
+        stageCtx.stroke();
+      }
+      stageCtx.restore();
+    }
+
+    function render(now) {
+      if (!video.videoWidth || !stageCanvas.width || app.frozen) return;
+      updateRenderMap();
+      stageCtx.clearRect(0, 0, stageCanvas.width, stageCanvas.height);
+      drawVideoTreatment();
+      stageCtx.drawImage(paintCanvas, 0, 0);
+
+      const visibleHands = now - app.lastResultAt < 380 ? app.latestHands : [];
+      for (const hand of visibleHands) drawHandSkeleton(hand);
+
+      if (app.mode === "draw") {
+        for (const hand of visibleHands) drawDrawingFeedback(hand, now);
+      } else if (app.mode === "spider") {
+        drawSpiderEffects(visibleHands, now);
+      }
+
+      // 面部遮挡先绘制；祖国人激光随后叠加，使光束能从遮挡图层上清晰射出。
+      drawFaceMask(now);
+      if (app.mode === "homelander") drawHomelanderEffects(visibleHands, now);
+      drawCornerHUD(now);
+    }
+
+    function backgroundBlurEnabled() {
+      return Boolean(app.backgroundBlur[app.mode]);
+    }
+
+    function applyBackgroundBlur() {
+      const enabled = backgroundBlurEnabled();
+      video.classList.toggle("privacy-blur", enabled);
+      drawBlurToggle.checked = app.backgroundBlur.draw;
+      spiderBlurToggle.checked = app.backgroundBlur.spider;
+      homelanderBlurToggle.checked = app.backgroundBlur.homelander;
+    }
+
+    function drawMirroredCamera(ctx, width, height) {
+      const m = app.renderMap;
+      const blurEnabled = backgroundBlurEnabled();
+      const blurPx = PRIVACY_BLUR_PX * app.dpr;
+      const bleed = blurEnabled ? blurPx * 1.8 : 0;
+
+      ctx.save();
+      ctx.translate(width, 0);
+      ctx.scale(-1, 1);
+      if (blurEnabled) {
+        ctx.filter = `blur(${blurPx}px) saturate(0.86) brightness(0.78)`;
+      }
+      ctx.drawImage(
+        video,
+        m.offsetX - bleed,
+        m.offsetY - bleed,
+        m.drawW + bleed * 2,
+        m.drawH + bleed * 2
+      );
+      ctx.restore();
+    }
+
+    function composeCurrentFrame(ctx, width, height) {
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.filter = "none";
+      ctx.fillStyle = "#02040c";
+      ctx.fillRect(0, 0, width, height);
+      drawMirroredCamera(ctx, width, height);
+      ctx.filter = "none";
+      ctx.drawImage(stageCanvas, 0, 0, width, height);
+      ctx.restore();
+    }
+
+    function freezeCurrentFrame() {
+      if (app.frozen || !video.videoWidth) return;
+      composeCurrentFrame(freezeCtx, freezeCanvas.width, freezeCanvas.height);
+      app.frozen = true;
+      app.freezeRequested = false;
+      app.eyeClosedSince = 0;
+      viewer.classList.add("is-frozen");
+      freezeBanner.hidden = false;
+      clearButton.disabled = true;
+      setEyeChip("画面 · 已定格", "frozen");
+      setStatus("running", "画面已定格");
+      for (const state of app.gestureStates.values()) state.previousPinchPoint = null;
+      video.pause();
+      showToast("双眼闭合 3 秒：画面已定格");
+    }
+
+    async function resumeLiveView() {
+      if (!app.frozen) return;
+      app.frozen = false;
+      app.freezeRequested = false;
+      app.eyeFreezeArmed = false;
+      app.eyeClosedSince = 0;
+      app.eyeOpenSince = 0;
+      app.eyeIsClosed = false;
+      app.smoothedEyeRatio = null;
+      app.latestHands = [];
+      app.lastResultAt = 0;
+      handsChip.textContent = "手部 · 0";
+      viewer.classList.remove("is-frozen");
+      freezeBanner.hidden = true;
+      clearButton.disabled = false;
+      freezeCtx.clearRect(0, 0, freezeCanvas.width, freezeCanvas.height);
+      setEyeChip("闭眼定格 · 请先睁眼");
+      try {
+        await video.play();
+        setStatus("running", `运行中 · ${app.fps} FPS`);
+        showToast("已恢复实时画面");
+      } catch (error) {
+        console.error("恢复摄像头播放失败：", error);
+        setStatus("error", "恢复画面失败");
+        showToast("恢复失败，请重新启动页面");
+      }
+    }
+
+    async function importVisionSource(source) {
+      const api = await import(source.module);
+      if (!api?.FilesetResolver || !api?.HandLandmarker || !api?.FaceLandmarker) {
+        throw new Error(`${source.name} 返回的 MediaPipe 模块不完整`);
+      }
+      return api;
+    }
+
+    async function createLandmarkers(delegate, source, api) {
+      const { FilesetResolver, HandLandmarker, FaceLandmarker } = api;
+      const vision = await FilesetResolver.forVisionTasks(source.wasm);
+      const common = { delegate };
+      let handLandmarker = null;
+      let faceLandmarker = null;
+
+      try {
+        handLandmarker = await HandLandmarker.createFromOptions(vision, {
+          baseOptions: { ...common, modelAssetPath: HAND_MODEL },
+          runningMode: "VIDEO",
+          numHands: 2,
+          minHandDetectionConfidence: 0.56,
+          minHandPresenceConfidence: 0.54,
+          minTrackingConfidence: 0.52
+        });
+
+        faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
+          baseOptions: { ...common, modelAssetPath: FACE_MODEL },
+          runningMode: "VIDEO",
+          numFaces: 1,
+          minFaceDetectionConfidence: 0.52,
+          minFacePresenceConfidence: 0.52,
+          minTrackingConfidence: 0.5,
+          outputFaceBlendshapes: false,
+          outputFacialTransformationMatrixes: false
+        });
+
+        return { handLandmarker, faceLandmarker };
+      } catch (error) {
+        handLandmarker?.close?.();
+        faceLandmarker?.close?.();
+        throw error;
+      }
+    }
+
+    async function initializeModels() {
+      setStatus("loading", "加载视觉模型");
+      const failures = [];
+
+      for (const source of MP_SOURCES) {
+        let api;
+        try {
+          startDescription.textContent = `正在从 ${source.name} 加载 MediaPipe……`;
+          api = await importVisionSource(source);
+        } catch (error) {
+          failures.push(`${source.name} 模块：${error?.message || error}`);
+          console.warn(`${source.name} 模块加载失败：`, error);
+          continue;
+        }
+
+        for (const delegate of ["GPU", "CPU"]) {
+          try {
+            startDescription.textContent = delegate === "GPU"
+              ? `正在通过 ${source.name} 初始化 GPU 视觉模型……`
+              : `GPU 不可用，正在通过 ${source.name} 切换到 CPU 兼容模式……`;
+            const models = await createLandmarkers(delegate, source, api);
+            app.visionApi = api;
+            app.visionSource = source;
+            return models;
+          } catch (error) {
+            failures.push(`${source.name}/${delegate}：${error?.message || error}`);
+            console.warn(`${source.name} ${delegate} 初始化失败：`, error);
+          }
+        }
+      }
+
+      throw new Error(`MediaPipe 资源加载失败。${failures.slice(-3).join("；")}`);
+    }
+
+    function friendlyStartError(error) {
+      const message = String(error?.message || error || "未知错误");
+      if (/NotAllowedError|PermissionDeniedError/i.test(`${error?.name || ""} ${message}`)) {
+        return "浏览器未获得摄像头权限。请在地址栏权限设置中允许摄像头后重试。";
+      }
+      if (/Failed to fetch|fetch|network|ERR_|MediaPipe 资源加载失败|module/i.test(message)) {
+        return "视觉模型下载失败。请检查网络、代理或广告拦截扩展，并确认 jsDelivr、UNPKG 与 Google Storage 可访问后重试。";
+      }
+      if (/WebAssembly|wasm/i.test(message)) {
+        return "浏览器未能加载 WebAssembly。请升级 Chrome/Edge，并关闭会拦截 WASM 的扩展后重试。";
+      }
+      return `启动失败：${message}`;
+    }
+
+    async function startCamera() {
+      if (app.starting || app.running) return;
+      if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+        secureNote.style.display = "block";
+        setStatus("error", "需要 HTTPS / localhost");
+        startDescription.textContent = "摄像头 API 只能在 HTTPS 或 localhost 中使用。请不要通过普通 HTTP、聊天预览页或不受信任的在线查看器启动。";
+        return;
+      }
+
+      app.starting = true;
+      startButton.disabled = true;
+      startButton.textContent = "正在启动……";
+      let stream = null;
+
+      try {
+        const modelPromise = initializeModels();
+        const streamPromise = navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: {
+            facingMode: "user",
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+            // 30 FPS 可显著降低室内灯光与摄像头自动曝光造成的明暗闪烁，
+            // 同时为双模型推理保留足够性能余量。
+            frameRate: { ideal: 30, max: 30 }
+          }
+        });
+
+        const [modelResult, streamResult] = await Promise.allSettled([modelPromise, streamPromise]);
+        if (streamResult.status === "fulfilled") stream = streamResult.value;
+        if (modelResult.status === "rejected") throw modelResult.reason;
+        if (streamResult.status === "rejected") throw streamResult.reason;
+
+        const models = modelResult.value;
+        app.handLandmarker = models.handLandmarker;
+        app.faceLandmarker = models.faceLandmarker;
+        app.stream = stream;
+        video.srcObject = stream;
+        await video.play();
+
+        resizeCanvases(true);
+        app.running = true;
+        app.fpsWindowStart = performance.now();
+        setStatus("running", "运行中 · 0 FPS");
+        startScreen.classList.add("hidden");
+        requestAnimationFrame(loop);
+      } catch (error) {
+        console.error("Gesture Vision 启动失败：", error);
+        stream?.getTracks().forEach(track => track.stop());
+        app.stream?.getTracks().forEach(track => track.stop());
+        app.stream = null;
+        video.srcObject = null;
+        app.handLandmarker?.close?.();
+        app.faceLandmarker?.close?.();
+        app.handLandmarker = null;
+        app.faceLandmarker = null;
+        const denied = error?.name === "NotAllowedError" || error?.name === "PermissionDeniedError";
+        setStatus("error", denied ? "摄像头权限被拒绝" : "启动失败");
+        startDescription.textContent = friendlyStartError(error);
+        startButton.disabled = false;
+        startButton.textContent = "重新启动";
+      } finally {
+        app.starting = false;
+      }
+    }
+
+    function runDetections(now) {
+      if (!app.running || app.frozen || video.readyState < 2) return;
+
+      if (video.currentTime !== app.lastHandVideoTime && now - app.lastHandDetectAt >= 30) {
+        try {
+          const result = app.handLandmarker.detectForVideo(video, now);
+          processHandResult(result, now);
+          app.lastHandVideoTime = video.currentTime;
+          app.lastHandDetectAt = now;
+        } catch (error) {
+          console.error("Hand detection error:", error);
+        }
+      }
+
+      // 面部模型同时承担遮挡与闭眼定格，因此即使关闭面部贴图也继续检测双眼。
+      if (video.currentTime !== app.lastFaceVideoTime && now - app.lastFaceDetectAt >= 62) {
+        try {
+          const result = app.faceLandmarker.detectForVideo(video, now);
+          processFaceResult(result, now);
+          app.lastFaceVideoTime = video.currentTime;
+          app.lastFaceDetectAt = now;
+        } catch (error) {
+          console.error("Face detection error:", error);
+        }
+      }
+    }
+
+    function updateFps(now) {
+      app.frameCount++;
+      const elapsed = now - app.fpsWindowStart;
+      if (elapsed >= 1000) {
+        app.fps = Math.round(app.frameCount * 1000 / elapsed);
+        app.frameCount = 0;
+        app.fpsWindowStart = now;
+        setStatus("running", `运行中 · ${app.fps} FPS`);
+      }
+    }
+
+    function loop(now) {
+      if (!app.running) return;
+      resizeCanvases();
+
+      if (!app.frozen) {
+        runDetections(now);
+        render(now);
+        if (app.freezeRequested) {
+          freezeCurrentFrame();
+        } else {
+          updateFps(now);
+        }
+      }
+
+      app.lastFrameNow = now;
+      requestAnimationFrame(loop);
+    }
+
+    function setMode(mode) {
+      app.mode = mode;
+      document.querySelectorAll(".mode-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.mode === mode));
+      drawControls.hidden = mode !== "draw";
+      spiderControls.hidden = mode !== "spider";
+      homelanderControls.hidden = mode !== "homelander";
+
+      const labels = { draw: "绘画", spider: "蜘蛛侠", homelander: "祖国人" };
+      modeChip.textContent = `模式 · ${labels[mode] || mode}`;
+      if (mode === "draw") {
+        gestureHelp.textContent = "捏合绘画；张手 0.5 秒清空；双眼闭合 3 秒定格。";
+      } else if (mode === "spider") {
+        gestureHelp.textContent = "双手张开生成能量框；双眼闭合 3 秒定格当前特效。";
+      } else if (app.homelanderAttack === "eyes") {
+        gestureHelp.textContent = "捏合任意手指锁定目标，双眼发射激光；闭眼 3 秒定格。";
+      } else {
+        gestureHelp.textContent = "张开一只或两只手掌，沿指尖方向发射激光；闭眼 3 秒定格。";
+      }
+
+      applyBackgroundBlur();
+      for (const state of app.gestureStates.values()) {
+        state.previousPinchPoint = null;
+        state.openSince = 0;
+        state.clearLatched = false;
+      }
+      const toastNames = { draw: "绘画模式", spider: "蜘蛛侠模式", homelander: "祖国人模式" };
+      showToast(`已切换到${toastNames[mode] || mode}`);
+    }
+
+    function updateDrawColor(color, syncPalette = true) {
+      app.brushColor = color.toLowerCase();
+      drawColorInput.value = app.brushColor;
+      const upper = app.brushColor.toUpperCase();
+      drawColorCode.textContent = upper;
+      drawColorText.textContent = upper;
+      if (syncPalette) {
+        document.querySelectorAll("#drawPalette .swatch").forEach(btn => {
+          btn.classList.toggle("active", btn.dataset.color.toLowerCase() === app.brushColor);
+        });
+      }
+    }
+
+    function updateSpiderColor(color) {
+      app.spiderColor = color.toLowerCase();
+      spiderColorInput.value = app.spiderColor;
+      const upper = app.spiderColor.toUpperCase();
+      spiderColorCode.textContent = upper;
+      spiderColorText.textContent = upper;
+    }
+
+    function updateLaserColor(color) {
+      app.laserColor = color.toLowerCase();
+      laserColorInput.value = app.laserColor;
+      const upper = app.laserColor.toUpperCase();
+      laserColorCode.textContent = upper;
+      laserColorText.textContent = upper;
+    }
+
+    function setHomelanderAttack(attack) {
+      app.homelanderAttack = attack === "palms" ? "palms" : "eyes";
+      document.querySelectorAll("#attackOptions .attack-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.attack === app.homelanderAttack);
+      });
+      attackModeLabel.textContent = app.homelanderAttack === "eyes" ? "双眼激光" : "掌心激光";
+      if (app.mode === "homelander") {
+        gestureHelp.textContent = app.homelanderAttack === "eyes"
+          ? "捏合任意手指锁定目标，双眼发射激光；闭眼 3 秒定格。"
+          : "张开一只或两只手掌，沿指尖方向发射激光；闭眼 3 秒定格。";
+      }
+      showToast(app.homelanderAttack === "eyes" ? "已选择双眼激光" : "已选择掌心激光");
+    }
+
+    async function saveScreenshot() {
+      if (!app.running) {
+        showToast("请先启动摄像头");
+        return;
+      }
+
+      const exportCanvas = document.createElement("canvas");
+      exportCanvas.width = stageCanvas.width;
+      exportCanvas.height = stageCanvas.height;
+      const exportCtx = exportCanvas.getContext("2d", { alpha: false });
+
+      if (app.frozen) {
+        // 定格后直接导出锁定帧，确保笔迹、能量框和蛛丝保持完全一致。
+        exportCtx.drawImage(freezeCanvas, 0, 0, exportCanvas.width, exportCanvas.height);
+      } else {
+        render(performance.now());
+        composeCurrentFrame(exportCtx, exportCanvas.width, exportCanvas.height);
+      }
+
+      const blob = await new Promise(resolve => exportCanvas.toBlob(resolve, "image/png"));
+      if (!blob) {
+        showToast("截图生成失败");
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+      link.href = url;
+      link.download = `gesture-vision-${stamp}.png`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast("截图已保存");
+    }
+
+    document.querySelectorAll(".mode-btn").forEach(btn => btn.addEventListener("click", () => setMode(btn.dataset.mode)));
+    startButton.addEventListener("click", startCamera);
+    clearButton.addEventListener("click", () => clearPaint(true));
+    saveButton.addEventListener("click", saveScreenshot);
+    resumeButton.addEventListener("click", resumeLiveView);
+
+    drawBlurToggle.addEventListener("change", () => {
+      app.backgroundBlur.draw = drawBlurToggle.checked;
+      applyBackgroundBlur();
+      showToast(app.backgroundBlur.draw ? "绘画模式背景虚化已开启" : "绘画模式背景虚化已关闭");
+    });
+
+    spiderBlurToggle.addEventListener("change", () => {
+      app.backgroundBlur.spider = spiderBlurToggle.checked;
+      applyBackgroundBlur();
+      showToast(app.backgroundBlur.spider ? "蜘蛛侠模式背景虚化已开启" : "蜘蛛侠模式背景虚化已关闭");
+    });
+
+    homelanderBlurToggle.addEventListener("change", () => {
+      app.backgroundBlur.homelander = homelanderBlurToggle.checked;
+      applyBackgroundBlur();
+      showToast(app.backgroundBlur.homelander ? "祖国人模式背景虚化已开启" : "祖国人模式背景虚化已关闭");
+    });
+
+    faceToggle.addEventListener("change", () => {
+      app.faceEnabled = faceToggle.checked;
+      faceChip.textContent = `面部遮挡 · ${app.faceEnabled ? "开启" : "关闭"}`;
+      if (!app.faceEnabled) app.facePose = null;
+      showToast(app.faceEnabled ? "面部遮挡已开启" : "面部遮挡已关闭");
+    });
+
+    document.querySelectorAll(".emoji-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".emoji-btn").forEach(item => item.classList.toggle("active", item === btn));
+        app.mask = { type: "emoji", emoji: btn.dataset.emoji, image: null };
+        maskTypeLabel.textContent = "Emoji";
+        showToast(`面部遮挡已切换为 ${btn.dataset.emoji}`);
+      });
+    });
+
+    maskUpload.addEventListener("change", event => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      if (!file.type.startsWith("image/")) {
+        showToast("请选择图片文件");
+        return;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        showToast("图片大小不能超过 10 MB");
+        return;
+      }
+      const url = URL.createObjectURL(file);
+      const image = new Image();
+      image.onload = () => {
+        app.mask = { type: "image", emoji: app.mask.emoji || "😎", image };
+        document.querySelectorAll(".emoji-btn").forEach(item => item.classList.remove("active"));
+        maskTypeLabel.textContent = "自定义图片";
+        URL.revokeObjectURL(url);
+        showToast("自定义面部遮挡已载入");
+      };
+      image.onerror = () => {
+        URL.revokeObjectURL(url);
+        showToast("图片读取失败");
+      };
+      image.src = url;
+    });
+
+    document.querySelectorAll("#drawPalette .swatch").forEach(btn => {
+      btn.addEventListener("click", () => updateDrawColor(btn.dataset.color, true));
+    });
+
+    drawColorInput.addEventListener("input", () => updateDrawColor(drawColorInput.value, false));
+    brushSizeInput.addEventListener("input", () => {
+      app.brushSize = Number(brushSizeInput.value);
+      brushSizeValue.textContent = `${app.brushSize} px`;
+    });
+    spiderColorInput.addEventListener("input", () => updateSpiderColor(spiderColorInput.value));
+    webSizeInput.addEventListener("input", () => {
+      app.webSize = Number(webSizeInput.value);
+      webSizeValue.textContent = `${app.webSize} px`;
+    });
+    document.querySelectorAll("#attackOptions .attack-btn").forEach(btn => {
+      btn.addEventListener("click", () => setHomelanderAttack(btn.dataset.attack));
+    });
+    laserColorInput.addEventListener("input", () => updateLaserColor(laserColorInput.value));
+    laserSizeInput.addEventListener("input", () => {
+      app.laserSize = Number(laserSizeInput.value);
+      laserSizeValue.textContent = `${app.laserSize} px`;
+    });
+
+    window.addEventListener("keydown", event => {
+      if (event.target instanceof HTMLInputElement) return;
+      if (event.key === "1") setMode("draw");
+      if (event.key === "2") setMode("spider");
+      if (event.key === "3") setMode("homelander");
+      if (event.key.toLowerCase() === "c") clearPaint(true);
+      if (event.key.toLowerCase() === "s") saveScreenshot();
+      if (event.code === "Space" && app.frozen) {
+        event.preventDefault();
+        resumeLiveView();
+      }
+    });
+
+    window.addEventListener("beforeunload", () => {
+      app.stream?.getTracks().forEach(track => track.stop());
+      app.handLandmarker?.close?.();
+      app.faceLandmarker?.close?.();
+    });
+
+    if ("ResizeObserver" in window) {
+      const resizeObserver = new ResizeObserver(() => resizeCanvases());
+      resizeObserver.observe(viewer);
+    } else {
+      window.addEventListener("resize", () => resizeCanvases());
+    }
+
+    window.addEventListener("unhandledrejection", event => {
+      console.error("未处理的异步错误：", event.reason);
+      if (!app.running && !app.starting) {
+        setStatus("error", "资源加载异常");
+        startDescription.textContent = friendlyStartError(event.reason);
+      }
+    });
+
+    resizeCanvases(true);
+    applyBackgroundBlur();
+
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+      secureNote.style.display = "block";
+      setStatus("error", "需要 HTTPS / localhost");
+    } else {
+      setStatus("", "等待启动");
+    }
+  </script>
+</body>
+</html>
